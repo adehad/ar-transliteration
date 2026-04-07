@@ -66,3 +66,19 @@ fn test_consonantal_waw_not_long_vowel() {
     let config = TranslitConfig::default();
     assert_eq!(transliterate("قُوَّة", &config), "quwwah");
 }
+
+#[test]
+fn test_shaddah_doubling() {
+    let config = TranslitConfig::default();
+    assert_eq!(transliterate("مُحَمَّد", &config), "muḥammad");
+}
+
+#[test]
+fn test_shaddah_on_digraph() {
+    let config = TranslitConfig::default();
+    // مَشَّا — shaddah on shin doubles the digraph "sh" to "shsh"
+    // The final hamza (ء) won't be handled yet, so expected output may have it missing
+    // Just test up to the shaddah behavior
+    let result = transliterate("مَشَّا", &config);
+    assert_eq!(result, "mashshā");
+}
