@@ -7,13 +7,14 @@ pub struct TranslitConfig {
     pub assimilate_sun_letters: bool,
 }
 
-pub fn transliterate(input: &str, _config: &TranslitConfig) -> String {
+pub fn transliterate(input: &str, config: &TranslitConfig) -> String {
     let mut result = String::with_capacity(input.len());
     let chars: Vec<char> = input.chars().collect();
     let len = chars.len();
     let mut pos = 0;
     let mut last_segment_start: usize = 0;
-    let mut in_al_prefix = false; // will be used in Task 8
+    let mut in_al_prefix = false;
+    let mut at_word_start = true;
 
     while pos < len {
         let c = chars[pos];
@@ -41,6 +42,108 @@ pub fn transliterate(input: &str, _config: &TranslitConfig) -> String {
         // Rule 4: Skip sukun
         if c == SUKUN {
             pos += 1;
+            continue;
+        }
+
+        // Rule 11: Definite article (al-) detection — only at word start
+        if at_word_start && (c == ALIF || c == ALIF_WASLA) && pos + 1 < len && chars[pos + 1] == LAM
+        {
+            // Allah special case: alif + lam + lam (الله / ٱلله)
+            // Full pattern: alif + lam + lam + [fathah] + [shaddah] + ha → "allāh"
+            if pos + 2 < len && chars[pos + 2] == LAM {
+                result.push_str("allāh");
+                last_segment_start = result.len();
+                pos += 3; // consume alif + lam + lam
+                          // consume trailing diacritics and ha
+                while pos < len && is_diacritic(chars[pos]) {
+                    pos += 1;
+                }
+                // consume the ha if present
+                if pos < len && chars[pos] == '\u{0647}' {
+                    pos += 1;
+                }
+                at_word_start = false;
+                continue;
+            }
+
+            // Sun letter assimilation
+            if config.assimilate_sun_letters && pos + 2 < len && is_sun_letter(chars[pos + 2]) {
+                if let Some(&roman) = CONSONANT_MAP.get(&chars[pos + 2]) {
+                    result.push('a');
+                    result.push_str(roman);
+                    result.push('-');
+                    last_segment_start = result.len();
+                    result.push_str(roman);
+                    pos += 3; // consume alif + lam + sun letter
+                              // consume following shaddah (may have vowel diacritics between)
+                              // pattern: sun_letter [short_vowel] shaddah
+                    if pos < len && chars[pos] == SHADDAH {
+                        pos += 1;
+                    } else if pos + 1 < len
+                        && is_short_vowel(chars[pos])
+                        && chars[pos + 1] == SHADDAH
+                    {
+                        // vowel before shaddah: consume the shaddah, leave vowel for normal processing
+                        // Swap: process the shaddah now, let the vowel be handled next
+                        // Actually: just skip the shaddah at pos+1
+                        let vowel_pos = pos;
+                        pos += 1; // skip to shaddah
+                        pos += 1; // skip shaddah
+                                  // Now re-process the vowel by rewinding
+                                  // Instead, handle the vowel inline
+                        let vowel = chars[vowel_pos];
+                        if vowel == FATHAH {
+                            if pos < len && chars[pos] == ALIF {
+                                last_segment_start = result.len();
+                                result.push('ā');
+                                pos += 1;
+                            } else {
+                                last_segment_start = result.len();
+                                result.push('a');
+                            }
+                        } else if vowel == KASRAH {
+                            if pos < len && chars[pos] == YA {
+                                let ya_followed = pos + 1 < len && is_short_vowel(chars[pos + 1]);
+                                if !ya_followed {
+                                    last_segment_start = result.len();
+                                    result.push('ī');
+                                    pos += 1;
+                                } else {
+                                    last_segment_start = result.len();
+                                    result.push('i');
+                                }
+                            } else {
+                                last_segment_start = result.len();
+                                result.push('i');
+                            }
+                        } else if vowel == DAMMAH {
+                            if pos < len && chars[pos] == WAW {
+                                let waw_followed = pos + 1 < len && is_short_vowel(chars[pos + 1]);
+                                if !waw_followed {
+                                    last_segment_start = result.len();
+                                    result.push('ū');
+                                    pos += 1;
+                                } else {
+                                    last_segment_start = result.len();
+                                    result.push('u');
+                                }
+                            } else {
+                                last_segment_start = result.len();
+                                result.push('u');
+                            }
+                        }
+                    }
+                    at_word_start = false;
+                    continue;
+                }
+            }
+
+            // Non-assimilating / moon letter
+            result.push_str("al-");
+            last_segment_start = result.len();
+            pos += 2; // consume alif + lam
+            in_al_prefix = true;
+            at_word_start = false;
             continue;
         }
 
@@ -185,6 +288,7 @@ pub fn transliterate(input: &str, _config: &TranslitConfig) -> String {
         if let Some(&latin) = CONSONANT_MAP.get(&c) {
             last_segment_start = result.len();
             result.push_str(latin);
+            at_word_start = false;
             pos += 1;
             continue;
         }
@@ -193,6 +297,7 @@ pub fn transliterate(input: &str, _config: &TranslitConfig) -> String {
         if !is_arabic(c) {
             last_segment_start = result.len();
             result.push(c);
+            at_word_start = c.is_whitespace();
             pos += 1;
             continue;
         }

@@ -82,3 +82,42 @@ fn test_shaddah_on_digraph() {
     let result = transliterate("مَشَّا", &config);
     assert_eq!(result, "mashshā");
 }
+
+#[test]
+fn test_al_prefix_strict() {
+    let config = TranslitConfig::default();
+    assert_eq!(transliterate("الشَّمْس", &config), "al-shams");
+}
+
+#[test]
+fn test_al_prefix_assimilated() {
+    let config = TranslitConfig {
+        assimilate_sun_letters: true,
+        ..Default::default()
+    };
+    assert_eq!(transliterate("الشَّمْس", &config), "ash-shams");
+}
+
+#[test]
+fn test_al_prefix_assimilated_single_char() {
+    let config = TranslitConfig {
+        assimilate_sun_letters: true,
+        ..Default::default()
+    };
+    assert_eq!(transliterate("التَّمْر", &config), "at-tamr");
+}
+
+#[test]
+fn test_al_prefix_moon_letter() {
+    let config = TranslitConfig {
+        assimilate_sun_letters: true,
+        ..Default::default()
+    };
+    assert_eq!(transliterate("القَمَر", &config), "al-qamar");
+}
+
+#[test]
+fn test_allah_special_case() {
+    let config = TranslitConfig::default();
+    assert_eq!(transliterate("ٱللَّه", &config), "allāh");
+}
