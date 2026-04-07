@@ -165,3 +165,33 @@ fn test_alif_maddah_medial() {
     let config = TranslitConfig::default();
     assert_eq!(transliterate("قُرْآن", &config), "qurʼān");
 }
+
+#[test]
+fn test_tanwin_skipped_by_default() {
+    let config = TranslitConfig::default();
+    assert_eq!(transliterate("كِتَابًا", &config), "kitāb");
+}
+
+#[test]
+fn test_tanwin_romanized() {
+    let config = TranslitConfig {
+        romanize_tanwin: true,
+        ..Default::default()
+    };
+    assert_eq!(transliterate("كِتَابًا", &config), "kitāban");
+}
+
+#[test]
+fn test_tanwin_kasratan() {
+    let config = TranslitConfig {
+        romanize_tanwin: true,
+        ..Default::default()
+    };
+    assert_eq!(transliterate("كِتَابٍ", &config), "kitābin");
+}
+
+#[test]
+fn test_digraph_disambiguation() {
+    let config = TranslitConfig::default();
+    assert_eq!(transliterate("أَكْرَمَتْهَا", &config), "akramatʹhā");
+}

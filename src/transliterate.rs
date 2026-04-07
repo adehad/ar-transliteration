@@ -1,4 +1,4 @@
-use crate::mapping::CONSONANT_MAP;
+use crate::mapping::{is_digraph_output, CONSONANT_MAP};
 use crate::unicode::*;
 
 #[derive(Default)]
@@ -15,6 +15,8 @@ pub fn transliterate(input: &str, config: &TranslitConfig) -> String {
     let mut last_segment_start: usize = 0;
     let mut in_al_prefix = false;
     let mut at_word_start = true;
+    let mut last_consonant_start: usize = 0;
+    let mut last_consonant_end: usize = 0;
 
     while pos < len {
         let c = chars[pos];
@@ -144,6 +146,28 @@ pub fn transliterate(input: &str, config: &TranslitConfig) -> String {
             pos += 2; // consume alif + lam
             in_al_prefix = true;
             at_word_start = false;
+            continue;
+        }
+
+        // Rule 5: Tanwīn handling
+        if is_tanwin(c) {
+            if config.romanize_tanwin {
+                let tanwin_str = match c {
+                    FATHATAN => "an",
+                    DAMMATAN => "un",
+                    KASRATAN => "in",
+                    _ => unreachable!(),
+                };
+                last_segment_start = result.len();
+                result.push_str(tanwin_str);
+                at_word_start = false;
+            }
+            // Special case: FATHATAN followed by ALIF — skip the alif (silent alif of tanwīn)
+            if c == FATHATAN && pos + 1 < len && chars[pos + 1] == ALIF {
+                pos += 2; // skip tanwin + alif
+            } else {
+                pos += 1;
+            }
             continue;
         }
 
@@ -353,8 +377,23 @@ pub fn transliterate(input: &str, config: &TranslitConfig) -> String {
 
         // Rule 12: Consonant lookup
         if let Some(&latin) = CONSONANT_MAP.get(&c) {
+            // Digraph disambiguation: if this single-char output combined with
+            // the previous consonant segment looks like a digraph, insert PRIME
+            if latin.len() == 1
+                && last_consonant_end == result.len()
+                && last_consonant_end > last_consonant_start
+            {
+                let prev_segment = &result[last_consonant_start..last_consonant_end];
+                let mut combined = String::from(prev_segment);
+                combined.push_str(latin);
+                if is_digraph_output(&combined) {
+                    result.push(PRIME);
+                }
+            }
             last_segment_start = result.len();
+            last_consonant_start = result.len();
             result.push_str(latin);
+            last_consonant_end = result.len();
             at_word_start = false;
             pos += 1;
             continue;
