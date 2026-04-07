@@ -1,6 +1,5 @@
 pub mod mapping;
+pub mod transliterate;
 pub mod unicode;
 
-pub fn transliterate(_input: &str) -> String {
-    String::new()
-}
+pub use transliterate::{transliterate, TranslitConfig};
