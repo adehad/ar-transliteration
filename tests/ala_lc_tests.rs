@@ -195,3 +195,68 @@ fn test_digraph_disambiguation() {
     let config = TranslitConfig::default();
     assert_eq!(transliterate("أَكْرَمَتْهَا", &config), "akramatʹhā");
 }
+
+// --- Integration tests: bismi allāhi (alif waṣla + Allah special case) ---
+#[test]
+fn test_bismi_allahi() {
+    let config = TranslitConfig::default();
+    // ٱللَّهِ triggers the Allah special case: alif waṣla + lam + lam → "allāh"
+    // The trailing kasrah on hā produces "i", yielding "allāhi"
+    assert_eq!(transliterate("بِسْمِ ٱللَّهِ", &config), "bismi allāhi");
+}
+
+// --- Non-Arabic passthrough with shaddah ---
+#[test]
+fn test_mixed_arabic_latin_with_shaddah() {
+    let config = TranslitConfig::default();
+    assert_eq!(transliterate("Hello مُحَمَّد", &config), "Hello muḥammad");
+}
+
+// --- Tatweel stripped ---
+#[test]
+fn test_tatweel_stripped() {
+    let config = TranslitConfig::default();
+    assert_eq!(transliterate("كَـتَـبَ", &config), "kataba");
+}
+
+// --- All 27 consonants with fathah ---
+#[test]
+fn test_all_consonants_with_fathah() {
+    let config = TranslitConfig::default();
+    let cases: &[(&str, &str)] = &[
+        ("بَ", "ba"),
+        ("تَ", "ta"),
+        ("ثَ", "tha"),
+        ("جَ", "ja"),
+        ("حَ", "ḥa"),
+        ("خَ", "kha"),
+        ("دَ", "da"),
+        ("ذَ", "dha"),
+        ("رَ", "ra"),
+        ("زَ", "za"),
+        ("سَ", "sa"),
+        ("شَ", "sha"),
+        ("صَ", "ṣa"),
+        ("ضَ", "ḍa"),
+        ("طَ", "ṭa"),
+        ("ظَ", "ẓa"),
+        ("عَ", "ʿa"),
+        ("غَ", "gha"),
+        ("فَ", "fa"),
+        ("قَ", "qa"),
+        ("كَ", "ka"),
+        ("لَ", "la"),
+        ("مَ", "ma"),
+        ("نَ", "na"),
+        ("هَ", "ha"),
+        ("وَ", "wa"),
+        ("يَ", "ya"),
+    ];
+    for &(arabic, expected) in cases {
+        assert_eq!(
+            transliterate(arabic, &config),
+            expected,
+            "Failed for Arabic input: {arabic}",
+        );
+    }
+}
