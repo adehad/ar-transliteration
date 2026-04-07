@@ -93,7 +93,7 @@ pub fn transliterate(input: &str, config: &TranslitConfig) -> String {
                                   // Instead, handle the vowel inline
                         let vowel = chars[vowel_pos];
                         if vowel == FATHAH {
-                            if pos < len && chars[pos] == ALIF {
+                            if pos < len && (chars[pos] == ALIF || chars[pos] == ALIF_MAQSURA) {
                                 last_segment_start = result.len();
                                 result.push('ā');
                                 pos += 1;
@@ -147,6 +147,73 @@ pub fn transliterate(input: &str, config: &TranslitConfig) -> String {
             continue;
         }
 
+        // Rule 6: Superscript alif → ā
+        if c == SUPERSCRIPT_ALIF {
+            last_segment_start = result.len();
+            result.push('ā');
+            at_word_start = false;
+            pos += 1;
+            continue;
+        }
+
+        // Rule 7: Tā marbūṭa
+        if c == TA_MARBUTA {
+            last_segment_start = result.len();
+            if pos + 1 < len && is_short_vowel(chars[pos + 1]) {
+                // Next char is a short vowel (case ending on tā marbūṭa) → construct state
+                result.push('t');
+                pos += 1; // consume the short vowel (case ending)
+            } else {
+                // Look ahead past whitespace for next non-whitespace char
+                let mut look = pos + 1;
+                while look < len && chars[look].is_whitespace() {
+                    look += 1;
+                }
+                if look < len && is_arabic(chars[look]) {
+                    result.push('t');
+                } else {
+                    result.push('h');
+                }
+            }
+            at_word_start = false;
+            pos += 1;
+            continue;
+        }
+
+        // Rule 8: Alif maqṣūra → ā
+        if c == ALIF_MAQSURA {
+            last_segment_start = result.len();
+            result.push('ā');
+            at_word_start = false;
+            pos += 1;
+            continue;
+        }
+
+        // Rule 9: Alif maddah
+        if c == ALIF_MADDAH {
+            last_segment_start = result.len();
+            if at_word_start {
+                result.push('ā');
+            } else {
+                result.push(HAMZA_LATIN);
+                result.push('ā');
+            }
+            at_word_start = false;
+            pos += 1;
+            continue;
+        }
+
+        // Rule 10: Hamza
+        if is_hamza(c) {
+            if !at_word_start {
+                last_segment_start = result.len();
+                result.push(HAMZA_LATIN);
+            }
+            at_word_start = false;
+            pos += 1;
+            continue;
+        }
+
         // Helper: check if a short vowel is followed by shaddah.
         // If so, we need to handle shaddah first (double the consonant),
         // then process the vowel with lookahead past the shaddah.
@@ -163,7 +230,7 @@ pub fn transliterate(input: &str, config: &TranslitConfig) -> String {
             pos += 1; // skip past the shaddah
                       // Now process the vowel with lookahead from current pos
             if c == FATHAH {
-                if pos < len && chars[pos] == ALIF {
+                if pos < len && (chars[pos] == ALIF || chars[pos] == ALIF_MAQSURA) {
                     last_segment_start = result.len();
                     result.push('ā');
                     pos += 1;
@@ -221,7 +288,7 @@ pub fn transliterate(input: &str, config: &TranslitConfig) -> String {
         // Rule 3: Short vowels with lookahead for long vowels and diphthongs
         if c == FATHAH {
             // Fathah + Alif → ā
-            if pos + 1 < len && chars[pos + 1] == ALIF {
+            if pos + 1 < len && (chars[pos + 1] == ALIF || chars[pos + 1] == ALIF_MAQSURA) {
                 last_segment_start = result.len();
                 result.push('ā');
                 pos += 2;

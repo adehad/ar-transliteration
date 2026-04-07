@@ -61,7 +61,6 @@ fn test_consonantal_ya_not_long_vowel() {
 }
 
 #[test]
-#[ignore] // Depends on Tasks 7 (shaddah) + 9 (ta marbuta)
 fn test_consonantal_waw_not_long_vowel() {
     let config = TranslitConfig::default();
     assert_eq!(transliterate("قُوَّة", &config), "quwwah");
@@ -120,4 +119,49 @@ fn test_al_prefix_moon_letter() {
 fn test_allah_special_case() {
     let config = TranslitConfig::default();
     assert_eq!(transliterate("ٱللَّه", &config), "allāh");
+}
+
+#[test]
+fn test_initial_hamza_omitted() {
+    let config = TranslitConfig::default();
+    assert_eq!(transliterate("أَحْمَد", &config), "aḥmad");
+}
+
+#[test]
+fn test_medial_hamza() {
+    let config = TranslitConfig::default();
+    assert_eq!(transliterate("مَسْأَلَة", &config), "masʼalah");
+}
+
+#[test]
+fn test_ta_marbuta_pausal() {
+    let config = TranslitConfig::default();
+    assert_eq!(transliterate("مَدِينَة", &config), "madīnah");
+}
+
+#[test]
+fn test_ta_marbuta_construct() {
+    let config = TranslitConfig::default();
+    assert_eq!(
+        transliterate("مَدِينَةُ القَاهِرَة", &config),
+        "madīnat al-qāhirah"
+    );
+}
+
+#[test]
+fn test_alif_maqsura() {
+    let config = TranslitConfig::default();
+    assert_eq!(transliterate("مُوسَى", &config), "mūsā");
+}
+
+#[test]
+fn test_alif_maddah_initial() {
+    let config = TranslitConfig::default();
+    assert_eq!(transliterate("آمَن", &config), "āman");
+}
+
+#[test]
+fn test_alif_maddah_medial() {
+    let config = TranslitConfig::default();
+    assert_eq!(transliterate("قُرْآن", &config), "qurʼān");
 }
