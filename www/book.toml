@@ -1,0 +1,9 @@
+[book]
+title = "Arabic Transliteration (ALA-LC)"
+authors = ["Adel Haddad"]
+language = "en"
+src = "src"
+
+[output.html]
+additional-css = ["style.css"]
+additional-js = ["transliterator.js"]
