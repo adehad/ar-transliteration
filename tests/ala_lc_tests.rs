@@ -23,3 +23,46 @@ fn test_mixed_arabic_latin() {
     let config = TranslitConfig::default();
     assert_eq!(transliterate("Hello كَتَبَ", &config), "Hello kataba");
 }
+
+#[test]
+fn test_long_vowel_aa() {
+    let config = TranslitConfig::default();
+    assert_eq!(transliterate("كَاتِب", &config), "kātib");
+}
+
+#[test]
+fn test_long_vowel_ii() {
+    let config = TranslitConfig::default();
+    assert_eq!(transliterate("كَبِير", &config), "kabīr");
+}
+
+#[test]
+fn test_long_vowel_uu() {
+    let config = TranslitConfig::default();
+    assert_eq!(transliterate("نُور", &config), "nūr");
+}
+
+#[test]
+fn test_diphthong_aw() {
+    let config = TranslitConfig::default();
+    assert_eq!(transliterate("يَوْم", &config), "yawm");
+}
+
+#[test]
+fn test_diphthong_ay() {
+    let config = TranslitConfig::default();
+    assert_eq!(transliterate("بَيْت", &config), "bayt");
+}
+
+#[test]
+fn test_consonantal_ya_not_long_vowel() {
+    let config = TranslitConfig::default();
+    assert_eq!(transliterate("بِيَد", &config), "biyad");
+}
+
+#[test]
+#[ignore] // Depends on Tasks 7 (shaddah) + 9 (ta marbuta)
+fn test_consonantal_waw_not_long_vowel() {
+    let config = TranslitConfig::default();
+    assert_eq!(transliterate("قُوَّة", &config), "quwwah");
+}
