@@ -1,4 +1,5 @@
 use crate::mapping::{is_digraph_output, CONSONANT_MAP};
+use crate::normalize::normalize_presentation_forms;
 use crate::unicode::*;
 
 #[derive(Default)]
@@ -8,8 +9,10 @@ pub struct TranslitConfig {
 }
 
 pub fn transliterate(input: &str, config: &TranslitConfig) -> String {
-    let mut result = String::with_capacity(input.len());
-    let chars: Vec<char> = input.chars().collect();
+    // Normalize Arabic Presentation Forms to canonical equivalents before processing
+    let normalized = normalize_presentation_forms(input);
+    let mut result = String::with_capacity(normalized.len());
+    let chars: Vec<char> = normalized.chars().collect();
     let len = chars.len();
     let mut pos = 0;
     let mut last_segment_start: usize = 0;

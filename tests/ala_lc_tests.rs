@@ -1,4 +1,4 @@
-use ar_transliteration::{transliterate, TranslitConfig};
+use ar_transliteration::{normalize_presentation_forms, transliterate, TranslitConfig};
 
 #[test]
 fn test_basic_consonants_and_short_vowels() {
@@ -259,4 +259,94 @@ fn test_all_consonants_with_fathah() {
             "Failed for Arabic input: {arabic}",
         );
     }
+}
+
+// --- Arabic Presentation Forms tests ---
+
+#[test]
+fn test_presentation_form_basic_word() {
+    let config = TranslitConfig::default();
+    // "kataba" using presentation forms: ﻛَﺘَﺐَ
+    // initial kaf + fathah + medial ta + fathah + final ba + fathah
+    let input = "\u{FEDB}\u{064E}\u{FE98}\u{064E}\u{FE90}\u{064E}";
+    assert_eq!(transliterate(input, &config), "kataba");
+}
+
+#[test]
+fn test_presentation_form_lam_alif_ligature() {
+    // lam-alif ligature ﻼ should be normalized to lam + alif
+    // which then participates in al- prefix detection
+    assert_eq!(normalize_presentation_forms("\u{FEFC}"), "\u{0644}\u{0627}");
+}
+
+#[test]
+fn test_presentation_form_all_positional_ba() {
+    let config = TranslitConfig::default();
+    // All four positional forms of ba should transliterate identically
+    let forms = ["\u{FE8F}", "\u{FE90}", "\u{FE91}", "\u{FE92}"];
+    for form in forms {
+        let input = format!("{form}\u{064E}"); // ba + fathah
+        assert_eq!(
+            transliterate(&input, &config),
+            "ba",
+            "Failed for ba presentation form: U+{:04X}",
+            form.chars().next().unwrap() as u32
+        );
+    }
+}
+
+#[test]
+fn test_presentation_form_hamza() {
+    let config = TranslitConfig::default();
+    // Presentation form hamza ﺀ (U+FE80) should work like canonical hamza
+    // Medial hamza should produce ʼ
+    let input = "\u{0628}\u{064E}\u{FE80}\u{064E}\u{0633}".to_string();
+    let result = transliterate(&input, &config);
+    assert!(
+        result.contains('\u{02BC}'),
+        "Expected hamza mark in: {result}"
+    );
+}
+
+#[test]
+fn test_presentation_form_mixed_with_canonical() {
+    let config = TranslitConfig::default();
+    // Mix presentation form ba (initial) with canonical fathah + canonical alif + canonical ba
+    let input = "\u{FE91}\u{064E}\u{0627}\u{0628}";
+    assert_eq!(transliterate(input, &config), "bāb");
+}
+
+#[test]
+fn test_presentation_form_diacritics() {
+    let config = TranslitConfig::default();
+    // Presentation form fathah (U+FE76) should work like canonical fathah
+    let input = "\u{0628}\u{FE76}"; // canonical ba + presentation form fathah
+    assert_eq!(transliterate(input, &config), "ba");
+}
+
+#[test]
+fn test_presentation_form_shaddah() {
+    let config = TranslitConfig::default();
+    // Presentation form shaddah (U+FE7C) should double consonants
+    let input = "\u{0645}\u{064F}\u{062D}\u{064E}\u{0645}\u{FE7C}\u{064E}\u{062F}"; // muhammad with pres. form shaddah
+    assert_eq!(transliterate(input, &config), "muḥammad");
+}
+
+#[test]
+fn test_presentation_form_ta_marbuta() {
+    let config = TranslitConfig::default();
+    // Presentation form ta marbuta (U+FE94, final form)
+    let input = "\u{0645}\u{064E}\u{062F}\u{0650}\u{064A}\u{0646}\u{064E}\u{FE94}";
+    assert_eq!(transliterate(input, &config), "madīnah");
+}
+
+#[test]
+fn test_presentation_form_full_sentence() {
+    let config = TranslitConfig::default();
+    // "al-kitāb" using presentation forms for definite article
+    // Use lam-alif ligature (U+FEFB) won't work for al- prefix since it's one char...
+    // Instead use presentation form alif (isolated) + lam (initial) + kaf etc.
+    // alif isolated + lam initial + kaf medial + fathah + ta medial + fathah + alif + ba final
+    let input = "\u{FE8D}\u{FEDF}\u{FEDB}\u{064E}\u{FE98}\u{064E}\u{0627}\u{FE90}";
+    assert_eq!(transliterate(input, &config), "al-katāb");
 }

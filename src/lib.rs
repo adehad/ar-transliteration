@@ -1,9 +1,11 @@
 use wasm_bindgen::prelude::*;
 
 pub mod mapping;
+pub mod normalize;
 pub mod transliterate;
 pub mod unicode;
 
+pub use normalize::normalize_presentation_forms;
 pub use transliterate::{transliterate, TranslitConfig};
 
 #[wasm_bindgen]
