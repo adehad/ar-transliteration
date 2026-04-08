@@ -1,6 +1,10 @@
 use std::env;
 use std::path::Path;
-use std::process::Command;
+use std::process::{Child, Command};
+use std::sync::mpsc;
+use std::time::{Duration, Instant};
+
+use notify::{EventKind, RecursiveMode, Watcher};
 
 fn main() {
     let args: Vec<String> = env::args().skip(1).collect();
@@ -23,19 +27,99 @@ fn build_wasm() {
     run("wasm-pack", &["build", "--target", "web", "--release"]);
 }
 
+fn copy_assets() {
+    let book = Path::new("www/book");
+    copy_dir("pkg", &book.join("pkg"));
+}
+
 fn build_site() {
     build_wasm();
     run("mdbook", &["build", "www"]);
+    copy_assets();
+}
 
-    let book = Path::new("www/book");
-    copy_dir("pkg", &book.join("pkg"));
-    copy_file("www/transliterator.js", &book.join("transliterator.js"));
-    copy_file("www/style.css", &book.join("style.css"));
+fn wait_for_book_build() {
+    let index = Path::new("www/book/index.html");
+    for _ in 0..60 {
+        if index.exists() {
+            // Extra pause to let mdbook finish writing all files
+            std::thread::sleep(Duration::from_millis(500));
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(500));
+    }
+    eprintln!("[xtask] Warning: timed out waiting for mdbook build");
 }
 
 fn serve() {
-    build_site();
-    run("mdbook", &["serve", "www", "--open"]);
+    // Build WASM first, but let mdbook serve handle its own build
+    build_wasm();
+
+    // Start mdbook serve (does its own initial build + watches www/src/ for markdown)
+    let mut mdbook = spawn("mdbook", &["serve", "www", "--open"]);
+
+    // Wait for mdbook's initial build to complete, then copy WASM pkg into output
+    wait_for_book_build();
+    copy_assets();
+    eprintln!("[xtask] Assets copied to www/book/");
+
+    // Watch source assets AND www/src/ (mdbook rebuilds wipe pkg/ from output)
+    let (tx, rx) = mpsc::channel();
+    let mut watcher = notify::recommended_watcher(move |res: notify::Result<notify::Event>| {
+        if let Ok(event) = res {
+            if matches!(
+                event.kind,
+                EventKind::Create(_) | EventKind::Modify(_) | EventKind::Remove(_)
+            ) {
+                let _ = tx.send(());
+            }
+        }
+    })
+    .expect("Failed to create file watcher");
+
+    // Source assets: re-copy when they change
+    watcher
+        .watch(Path::new("pkg"), RecursiveMode::Recursive)
+        .expect("Failed to watch pkg/");
+    watcher
+        .watch(
+            Path::new("www/transliterator.js"),
+            RecursiveMode::NonRecursive,
+        )
+        .expect("Failed to watch transliterator.js");
+    watcher
+        .watch(Path::new("www/style.css"), RecursiveMode::NonRecursive)
+        .expect("Failed to watch style.css");
+    // mdbook source: when markdown changes, mdbook rebuilds and wipes pkg/ from output
+    watcher
+        .watch(Path::new("www/src"), RecursiveMode::Recursive)
+        .expect("Failed to watch www/src/");
+
+    eprintln!("[xtask] Watching for asset and mdbook source changes...");
+
+    let debounce = Duration::from_secs(2);
+    loop {
+        if rx.recv().is_err() {
+            break;
+        }
+        // Debounce: wait for activity to settle (mdbook rebuild takes time)
+        let deadline = Instant::now() + debounce;
+        loop {
+            match rx.recv_timeout(deadline.saturating_duration_since(Instant::now())) {
+                Ok(()) => {}
+                Err(mpsc::RecvTimeoutError::Timeout) => break,
+                Err(mpsc::RecvTimeoutError::Disconnected) => break,
+            }
+            if Instant::now() >= deadline {
+                break;
+            }
+        }
+
+        eprintln!("[xtask] Change detected, re-copying assets to www/book/...");
+        copy_assets();
+    }
+
+    let _ = mdbook.wait();
 }
 
 fn print_help() {
@@ -58,9 +142,11 @@ fn run(cmd: &str, args: &[&str]) {
     }
 }
 
-fn copy_file(src: impl AsRef<Path>, dst: impl AsRef<Path>) {
-    std::fs::copy(src.as_ref(), dst.as_ref())
-        .unwrap_or_else(|e| panic!("Failed to copy {}: {e}", src.as_ref().display()));
+fn spawn(cmd: &str, args: &[&str]) -> Child {
+    Command::new(cmd)
+        .args(args)
+        .spawn()
+        .unwrap_or_else(|e| panic!("Failed to spawn {cmd}: {e}"))
 }
 
 fn copy_dir(src: impl AsRef<Path>, dst: impl AsRef<Path>) {
