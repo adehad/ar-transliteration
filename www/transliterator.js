@@ -9,6 +9,7 @@ async function initWasm() {
     document.getElementById('strict-toggle').addEventListener('change', onStrictToggle);
     document.getElementById('tanwin-toggle').addEventListener('change', update);
     document.getElementById('assimilate-toggle').addEventListener('change', update);
+    document.getElementById('font-select').addEventListener('change', onFontChange);
 
     document.querySelectorAll('.example-btn').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -22,6 +23,11 @@ async function initWasm() {
     document.getElementById('latin-output').textContent = 'Failed to load WASM module.';
     console.error(e);
   }
+}
+
+function onFontChange() {
+  const font = document.getElementById('font-select').value;
+  document.getElementById('transliterator').style.setProperty('--arabic-font', `'${font}'`);
 }
 
 function onStrictToggle() {

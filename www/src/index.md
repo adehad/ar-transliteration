@@ -9,6 +9,14 @@ Type or paste Arabic text below to see the ALA-LC romanization in real-time.
   </div>
 
   <div class="config-group">
+    <label for="font-select">Arabic font:</label>
+    <select id="font-select">
+      <option value="Amiri">Amiri</option>
+      <option value="Noto Naskh Arabic">Noto Naskh Arabic</option>
+    </select>
+  </div>
+
+  <div class="config-group">
     <label>
       <input type="checkbox" id="strict-toggle" checked />
       Strict ALA-LC
